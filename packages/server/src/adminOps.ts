@@ -6,7 +6,7 @@ import { audit, getApp, getDb, getUser, updateApp, type App } from './db.js';
 import { engine } from './engine/index.js';
 import * as repos from './repos.js';
 import { stopForArchive } from './appOps.js';
-import { exclusive } from './publish.js';
+import { exclusive, turnOn } from './publish.js';
 
 export function appOr404(name: string): App {
   const a = getApp(name);
@@ -62,7 +62,7 @@ export async function restoreApp(by: string, name: string) {
   const a = appOr404(name);
   if (a.status === 'active') throw new HttpError(409, 'The app is already online.');
   return exclusive(a.name, async () => {
-    if (a.engine_id) await engine().start(a.engine_id);
+    if (a.engine_id) await turnOn(a.name, 'start');
     updateApp(a.name, { status: 'active' });
     audit(by, 'admin.restore', a.name, { from: a.status });
     return { app: a.name, status: 'active' };

@@ -399,6 +399,62 @@ test('after a restore: a publication that fails or runs out of time is tried aga
   assert.ok(active > 0);
 });
 
+test('after a restore: an app whose last publication had failed comes back with the version that worked', async () => {
+  const { republishAfterRestore } = await import('../src/addresses.js');
+  const { engine } = await import('../src/engine/index.js');
+  const e = engine();
+  const { waitDeployment: wait, deploy } = e;
+  const good = (await publish({ user: other, name: 'comes-back', description: 'x', archivePath: await archiveOf({ 'index.html': 'v1' }) })).commit;
+  await publish({ user: other, name: 'stays-new', description: 'x', archivePath: await archiveOf({ 'index.html': 'v1' }) });
+  const asked: Record<string, boolean> = {};
+  try {
+    e.waitDeployment = async () => ({ status: 'failed', logTail: ['build error'] });
+    const bad = await publish({ user: other, name: 'comes-back', archivePath: await archiveOf({ 'index.html': 'v2' }) });
+    assert.equal(bad.status, 'failed');
+    e.waitDeployment = wait;
+    e.deploy = async (id, opts) => { asked[id] = !!opts?.lastGood; return deploy(id, opts); };
+    process.env.APPRUA_REPUBLISH = 'restore-3';
+    assert.ok((await republishAfterRestore()).includes('comes-back'));
+  } finally { Object.assign(e, { waitDeployment: wait, deploy }); delete process.env.APPRUA_REPUBLISH; }
+  assert.equal(asked['id-comes-back'], true, 'the engine is asked for the last version that worked');
+  assert.equal(asked['id-stays-new'], false, 'an app whose last publication worked: the newest code, as always');
+  const last = db.getDb().prepare(`SELECT commit_sha, result FROM deploys WHERE app = 'comes-back' ORDER BY id DESC LIMIT 1`).get() as { commit_sha: string; result: string };
+  assert.deepEqual({ ...last }, { commit_sha: good, result: 'running' });
+});
+
+test('a site that becomes an app, and fails: turned back on as the site it was; publishing again is the app', async () => {
+  const appOps = await import('../src/appOps.js');
+  const { engine } = await import('../src/engine/index.js');
+  const { runDeploy } = await import('../src/publish.js');
+  const e = engine();
+  const wait = e.waitDeployment;
+  const plan = () => { const a = db.getApp('grows-up')!; return `${a.build_pack} ${a.port}`; };
+  const site = await publish({ user: other, name: 'grows-up', description: 'x', archivePath: await archiveOf({ 'index.html': 'v1' }) });
+  try {
+    e.waitDeployment = async () => ({ status: 'failed', logTail: ['build error'] });
+    await publish({ user: other, name: 'grows-up', port: 3000, archivePath: await archiveOf({ Dockerfile: 'FROM x\nRUN exit 9\n' }) });
+  } finally { e.waitDeployment = wait; }
+  assert.equal(plan(), 'dockerfile 3000');
+  await appOps.controlApp(other, 'grows-up', 'stop');
+  calls.length = 0;
+  await appOps.controlApp(other, 'grows-up', 'start');
+  assert.deepEqual(calls, ['update id-grows-up {"buildPack":"static","port":80}', 'labels id-grows-up grows-up you@example.test', 'start id-grows-up'],
+    'built the way of the version that worked, and with the sign-in set again before it starts');
+  assert.equal(plan(), 'static 80');
+  // "publish again" is about the newest code: built its own way
+  calls.length = 0;
+  await runDeploy('grows-up', other.email, 'manual', await repos.headCommit('grows-up'));
+  assert.equal(calls[0], 'update id-grows-up {"buildPack":"dockerfile","port":3000}');
+  // and going back to the site brings back its way too
+  calls.length = 0;
+  await appOps.restoreVersion(other, 'grows-up', site.commit, true);
+  assert.equal(calls[0], 'update id-grows-up {"buildPack":"static","port":80}');
+  // nothing to change: a restart is only a restart
+  calls.length = 0;
+  await appOps.controlApp(other, 'grows-up', 'restart');
+  assert.deepEqual(calls, ['restart id-grows-up']);
+});
+
 test('archiving waits for a publication of the same app; a publication never makes an archived app active', async () => {
   const appOps = await import('../src/appOps.js');
   const { runDeploy } = await import('../src/publish.js');

@@ -3,7 +3,7 @@ import { APP_KEY_ENV } from './auth.js';
 import { HttpError } from './errors.js';
 import { audit, getApp, getDb, updateApp, VISIBILITIES, type User, type Visibility } from './db.js';
 import { engine } from './engine/index.js';
-import { assertCanManage, exclusive, isBusy, runDeploy } from './publish.js';
+import { assertCanManage, exclusive, isBusy, runDeploy, turnOn, usePlanOf } from './publish.js';
 import * as repos from './repos.js';
 
 export type Control = 'restart' | 'stop' | 'start';
@@ -16,7 +16,7 @@ export async function controlApp(u: User, name: string, action: Control) {
   if (action === 'restart' && a.status === 'stopped') throw new HttpError(409, 'The app is paused: start it instead of restarting it.');
   // the same reservation as publishing and archiving: an archive cannot arrive while a start is under way
   return exclusive(a.name, async () => {
-    await engine()[action](a.engine_id!);
+    await (action === 'stop' ? engine().stop(a.engine_id!) : turnOn(a.name, action));
     if (action !== 'restart') updateApp(a.name, { status: action === 'stop' ? 'stopped' : 'active' });
     updateApp(a.name, { down_since: null });   // checked again from now (monitor.ts)
     audit(u.email, `app.${action}`, a.name);
@@ -91,7 +91,7 @@ async function restartIfActive(name: string, wanted: boolean): Promise<boolean> 
   return exclusive(name, async () => {
     const now = getApp(name);
     if (!now?.engine_id || now.status !== 'active') return false;
-    await engine().restart(now.engine_id);
+    await turnOn(name, 'restart');
     return true;
   });
 }
@@ -140,6 +140,7 @@ export async function restoreVersion(u: User, name: string, sha: string, wait = 
     const r = await repos.restoreVersion(a.name, known.sha, { name: u.name ?? u.email, email: u.email });
     audit(u.email, 'app.restore_version', a.name, { from: known.sha, commit: r.sha });
     committed(r.sha);
+    await usePlanOf(a.name, known.sha);
     return runDeploy(a.name, u.email, 'manual', r.sha);
   });
   if (wait) return { ...(await run), restored_from: known.sha };

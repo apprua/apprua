@@ -45,7 +45,7 @@ export function scheduleAddressMove(log: (msg: string) => void, tries = 10, wait
 export async function republishAfterRestore(log: (msg: string) => void = () => {}): Promise<string[]> {
   const mark = process.env.APPRUA_REPUBLISH ?? '';
   if (!mark || getSetting('republished') === mark) return [];
-  const { exclusive, runDeploy } = await import('./publish.js');
+  const { exclusive, lastGoodCommit, runDeploy } = await import('./publish.js');
   const { headCommit } = await import('./repos.js');
   // Which apps are already done for this restore: a start that stops halfway goes on from there at the next start
   const key = `republished:${mark}`;
@@ -63,7 +63,11 @@ export async function republishAfterRestore(log: (msg: string) => void = () => {
     setSetting(triesKey, JSON.stringify(tries));
     let ok = false, why = '';
     try {
-      const r = await exclusive(a.name, async () => runDeploy(a.name, 'apprua-restore', 'manual', await headCommit(a.name)));
+      const r = await exclusive(a.name, async () => {
+        // the newest code, unless its publication had failed: then the version that was online
+        const head = await headCommit(a.name), good = lastGoodCommit(a.name);
+        return runDeploy(a.name, 'apprua-restore', 'manual', good ?? head, !!good && good !== head);
+      });
       ok = r.status === 'running';
       why = r.status;
     } catch (e) { why = (e as Error).message; }

@@ -114,7 +114,9 @@ export class CoolifyEngine implements Engine {
     await this.call('PATCH', `/applications/${id}`, { domains: url });
   }
 
-  async start(id: string) { await this.call('POST', `/applications/${id}/start`); }
+  // Not Coolify's "start": it builds the newest code, also when its publication failed, and the app would stay off.
+  // "restart" (Coolify 4.7.11 and newer) takes the version of the last deployment that worked, also with the app off.
+  async start(id: string) { await this.restart(id); }
   async stop(id: string) { await this.call('POST', `/applications/${id}/stop`); }
   async restart(id: string) { await this.call('POST', `/applications/${id}/restart`); }
 
@@ -173,7 +175,12 @@ export class CoolifyEngine implements Engine {
     await this.call('PATCH', `/applications/${id}`, { custom_labels: Buffer.from(out.join('\n')).toString('base64'), custom_docker_run_options: APP_RUN_OPTIONS });
   }
 
-  async deploy(id: string, opts: { rebuild?: boolean } = {}): Promise<string> {
+  async deploy(id: string, opts: { rebuild?: boolean; lastGood?: boolean } = {}): Promise<string> {
+    if (opts.lastGood) {
+      const { deployment_uuid } = await this.call<{ deployment_uuid?: string }>('POST', `/applications/${id}/restart`);
+      if (!deployment_uuid) throw new HttpError(502, 'Coolify did not start a deployment.');
+      return deployment_uuid;
+    }
     const r = await this.call<{ deployments: { deployment_uuid: string }[] }>('POST', `/deploy?uuid=${id}&force=${opts.rebuild ? 'true' : 'false'}`);
     const d = r.deployments?.[0]?.deployment_uuid;
     if (!d) throw new HttpError(502, 'Coolify did not start a deployment.');

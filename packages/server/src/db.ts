@@ -135,6 +135,9 @@ export function openDb(path = join(config.dataDir, 'apprua.db')): DatabaseSync {
   // when Apprua asked the engine to publish: with no deployment id saved, the outcome is unknown (see publish.ts)
   const deployCols = (db.prepare('PRAGMA table_info(deploys)').all() as { name: string }[]).map((c) => c.name);
   if (!deployCols.includes('requested_at')) db.exec('ALTER TABLE deploys ADD COLUMN requested_at TEXT');
+  // how that version is built (empty for the publications of before): see usePlanOf in publish.ts
+  if (!deployCols.includes('build_pack')) db.exec('ALTER TABLE deploys ADD COLUMN build_pack TEXT');
+  if (!deployCols.includes('port')) db.exec('ALTER TABLE deploys ADD COLUMN port INTEGER');
   const appCols = (db.prepare('PRAGMA table_info(apps)').all() as { name: string }[]).map((c) => c.name);
   if (!appCols.includes('visibility')) db.exec(`ALTER TABLE apps ADD COLUMN visibility TEXT NOT NULL DEFAULT 'team'`);
   if (!appCols.includes('down_since')) db.exec('ALTER TABLE apps ADD COLUMN down_since TEXT');

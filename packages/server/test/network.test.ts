@@ -92,6 +92,19 @@ test('the device check: a made-up app name answers with the id of this installat
   } finally { s.close(); }
 });
 
+test('starting a paused app asks the engine for the last version that worked, not for the newest code', async () => {
+  const { CoolifyEngine } = await import('../src/engine/coolify.js');
+  const e = new CoolifyEngine();
+  const asked: string[] = [];
+  (e as any).call = async (method: string, path: string) => { asked.push(`${method} ${path}`); return { deployment_uuid: 'd9', deployments: [{ deployment_uuid: 'd1' }] }; };
+  await e.start('a1');
+  assert.deepEqual(asked, ['POST /applications/a1/restart'], 'Coolify\'s own "start" builds the newest code, also when its publication failed');
+  assert.equal(await e.deploy('a1', { lastGood: true }), 'd9');
+  assert.equal(asked.at(-1), 'POST /applications/a1/restart');
+  assert.equal(await e.deploy('a1'), 'd1', 'a publication still takes the newest code');
+  assert.match(asked.at(-1)!, /^POST \/deploy\?uuid=a1/);
+});
+
 test('a publication the engine marks "failed" while it starts, with no log, is waited out', async () => {
   const { CoolifyEngine } = await import('../src/engine/coolify.js');
   const e = new CoolifyEngine();

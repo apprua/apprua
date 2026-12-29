@@ -277,13 +277,37 @@ export const followersDone = async () => { while (following.size || discovering.
 
 const NETWORK_ERROR = /lookup .* (on|server misbehaving)|i\/o timeout|TLS handshake timeout|connection reset by peer|temporary failure in name resolution|could not resolve host/i;
 
-export async function runDeploy(name: string, user: string, source: 'upload' | 'manual', sha: string | null) {
+/** The version of the app that worked last (its commit), or null when none ever did. */
+export const lastGoodCommit = (name: string) => (getDb().prepare(`SELECT commit_sha FROM deploys WHERE app = ? AND result = 'running' AND commit_sha IS NOT NULL ORDER BY id DESC LIMIT 1`)
+  .get(name) as { commit_sha: string } | undefined)?.commit_sha ?? null;
+
+/** Every version is built its own way (a site, a Dockerfile, its port): before an older one goes online again, the engine
+ *  gets that way back. A newer publication, also one that failed, may have changed it. */
+export async function usePlanOf(name: string, sha: string | null): Promise<void> {
+  const app = getApp(name)!;
+  const p = getDb().prepare('SELECT build_pack, port FROM deploys WHERE app = ? AND commit_sha = ? AND build_pack IS NOT NULL ORDER BY id DESC LIMIT 1')
+    .get(name, sha) as Pick<App, 'build_pack' | 'port'> | undefined;
+  if (!p || (p.build_pack === app.build_pack && p.port === app.port)) return;
+  await engine().updateApp(app.engine_id!, { buildPack: p.build_pack as BuildPlan['buildPack'], port: p.port ?? undefined });
+  await engine().applyLabels(app.engine_id!, name, app.owner);   // the engine may have rewritten them, without the sign-in
+  updateApp(name, { build_pack: p.build_pack, port: p.port });
+}
+
+/** Turns an app on (or restarts it) with the last version that worked. */
+export async function turnOn(name: string, action: 'start' | 'restart'): Promise<void> {
+  await usePlanOf(name, lastGoodCommit(name));
+  await engine()[action](getApp(name)!.engine_id!);
+}
+
+/** `lastGood`: publishes the last version that worked (`sha` is then lastGoodCommit) instead of the newest code. */
+export async function runDeploy(name: string, user: string, source: 'upload' | 'manual', sha: string | null, lastGood = false) {
+  if (source === 'manual') await usePlanOf(name, sha);   // an upload has just set its own
   const app = getApp(name)!;
   const e = engine();
   let attempt = 0;
   for (;;) {
     attempt++;
-    const id = Number(getDb().prepare('INSERT INTO deploys (app, user, source, commit_sha) VALUES (?, ?, ?, ?)').run(name, user, source, sha).lastInsertRowid);
+    const id = Number(getDb().prepare('INSERT INTO deploys (app, user, source, commit_sha, build_pack, port) VALUES (?, ?, ?, ?, ?, ?)').run(name, user, source, sha, app.build_pack, app.port).lastInsertRowid);
     let r: Awaited<ReturnType<typeof e.waitDeployment>>;
     let deployment = '';
     try {
@@ -296,7 +320,7 @@ export async function runDeploy(name: string, user: string, source: 'upload' | '
       getDb().prepare('UPDATE deploys SET requested_at = ? WHERE id = ?').run(new Date().toISOString(), id);
       // A static site is built again every time (a few seconds): with the same files the engine would keep the old
       // image, and with it the web server version it had, also after a fix of that web server.
-      deployment = await e.deploy(app.engine_id!, { rebuild: app.build_pack === 'static' });
+      deployment = await e.deploy(app.engine_id!, { rebuild: app.build_pack === 'static', lastGood });
       getDb().prepare('UPDATE deploys SET engine_deployment = ? WHERE id = ?').run(deployment, id);
       r = await e.waitDeployment(deployment, config.policy.deployTimeoutMs);
     } catch (err) {

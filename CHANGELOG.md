@@ -3,6 +3,20 @@
 Every release of Apprua, newest first. Each section is also the text of the release on GitHub.
 The version numbers follow [semantic versioning](https://semver.org): only a new major version (2.0) can change how things work; minor and patch versions (1.1, 1.0.1) keep it.
 
+## [1.1.3]
+
+**English**
+
+A fix for apps that are paused and turned back on. If you come from 1.1.1 or earlier, read the notes of 1.1.2 too: it is a security release.
+
+- A paused app always comes back with the last version that worked. Before, when the newest publication had failed, pausing the app and turning it back on built that newest code again, and the app stayed off until a good version was published. The same after bringing back a copy, and when the failed publication had changed the kind of app (a site that becomes an app with a Dockerfile).
+
+**Italiano**
+
+Una correzione per le app messe in pausa e riaccese. Se arrivi dalla 1.1.1 o da una versione precedente, leggi anche le note della 1.1.2: è una versione di sicurezza.
+
+- Un'app in pausa si riaccende sempre con l'ultima versione che funzionava. Prima, se l'ultima pubblicazione era fallita, mettere in pausa l'app e riaccenderla ricostruiva quel codice, e l'app restava spenta finché non si pubblicava una versione buona. Lo stesso dopo il ripristino di una copia, e quando la pubblicazione fallita aveva cambiato il tipo di app (un sito che diventa un'app con un Dockerfile).
+
 ## [1.1.2]
 
 **English**

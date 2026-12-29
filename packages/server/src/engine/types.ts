@@ -38,6 +38,7 @@ export interface Engine {
   deleteApp(id: string): Promise<void>;
   /** Moves the app to a new public address (e.g. from http://notes.localhost to the local network). */
   setUrl(id: string, url: string): Promise<void>;
+  /** Turns a paused app on again with the last version that worked, also when a newer publication failed. */
   start(id: string): Promise<void>;
   stop(id: string): Promise<void>;
   restart(id: string): Promise<void>;
@@ -52,8 +53,9 @@ export interface Engine {
   runtimeStatus(id: string): Promise<string | null>;
   runtimeLogs(id: string, lines: number): Promise<string[]>;
   /** Starts a build + deploy of the latest code; returns the deployment id. `rebuild`: build the image again even when
-   *  one for the same code exists (it takes the newest base image, for example the web server of a static site). */
-  deploy(id: string, opts?: { rebuild?: boolean }): Promise<string>;
+   *  one for the same code exists (it takes the newest base image, for example the web server of a static site).
+   *  `lastGood`: the last version that worked instead of the latest code. */
+  deploy(id: string, opts?: { rebuild?: boolean; lastGood?: boolean }): Promise<string>;
   /** Follows a deployment until it ends or the timeout expires (timeout 0 = read once). */
   waitDeployment(deploymentId: string, timeoutMs: number): Promise<DeployResult>;
   /** A deployment of the app created since that time and not among the known ones (its id), or null if there is none.
