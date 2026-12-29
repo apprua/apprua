@@ -14,7 +14,7 @@ You do not install it by hand: the Apprua portal gives you the exact lines for y
 
 Then tell your AI app: "Publish this app on Apprua."
 
-- Needs Node.js 20 or newer and an Apprua server (see the [guide](https://github.com/apprua/apprua/blob/main/docs/guide/README.md)).
+- Needs Node.js 22 or newer and an Apprua server (see the [guide](https://github.com/apprua/apprua/blob/main/docs/guide/README.md)).
 - Use the version of the connector that matches your Apprua: the portal always shows the right one.
 - It sends only the project folder you ask for, never the home folder, a drive or folders of keys, and leaves out keys and credentials of the PC. See [SECURITY.md](https://github.com/apprua/apprua/blob/main/SECURITY.md).
 

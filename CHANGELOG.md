@@ -3,6 +3,30 @@
 Every release of Apprua, newest first. Each section is also the text of the release on GitHub.
 The version numbers follow [semantic versioning](https://semver.org): only a new major version (2.0) can change how things work; minor and patch versions (1.1, 1.0.1) keep it.
 
+## [1.1.2]
+
+**English**
+
+A security release: the engine and the libraries. Updating is recommended for every installation: run the installer again, as for any update (it keeps apps and data).
+
+- The engine moves from Coolify 4.7.6 to **Coolify 4.7.13**, which updates the programs inside it: nginx 1.31.9 to 1.31.11 (the nginx advisories of December 2026), PHP 8.4.28 to 8.4.29 and Node.js 24.22.3 to 24.24.0. Apprua keeps Coolify's own automatic updates off, so the installer of this version is what brings them.
+- **Sites with only HTML pages published before 15 December 2026:** publish them again once: ask the AI app to do it. They get the newest web server, nginx 1.31.11, which fixes a problem in how requests are read (CVE-2026-137663) that is not limited to HTTP/2 or TLS.
+- The library that opens the archives of the apps (`tar`) moves from 7.5.22 to 8.2.3, which closes a long list of known problems. Apprua already refused links and paths outside the folder in what people publish; now the connector also leaves out links when it downloads the code of an app.
+- The other libraries are at their newest compatible version, with no known problem reported by `npm audit`.
+- **The connector now needs Node.js 22 or newer** (it was 20, which no longer gets security updates). With an older one it stops and says so. If your AI app starts the connector with `npx`, check with `node --version`.
+- The installer no longer stops without a message in a Linux of Windows (WSL) where no old network rule has to be removed.
+
+**Italiano**
+
+Una versione di sicurezza: il motore e le librerie. Si consiglia di aggiornare ogni installazione: rilancia l'installer, come per ogni aggiornamento (app e dati restano).
+
+- Il motore passa da Coolify 4.7.6 a **Coolify 4.7.13**, che aggiorna i programmi al suo interno: nginx da 1.31.9 a 1.31.11 (gli avvisi di nginx di dicembre 2026), PHP da 8.4.28 a 8.4.29 e Node.js da 24.22.3 a 24.24.0. Apprua tiene spenti gli aggiornamenti automatici di Coolify, quindi è l'installer di questa versione a portarli.
+- **Siti con sole pagine HTML pubblicati prima del 15 dicembre 2026:** pubblicali di nuovo una volta: basta chiederlo all'app AI. Ricevono il server web più recente, nginx 1.31.11, che corregge un problema nella lettura delle richieste (CVE-2026-137663) non limitato a HTTP/2 o TLS.
+- La libreria che apre gli archivi delle app (`tar`) passa dalla 7.5.22 alla 8.2.3, che chiude un lungo elenco di problemi noti. Apprua rifiutava già i collegamenti e i percorsi fuori dalla cartella in ciò che si pubblica; ora anche il connettore lascia fuori i collegamenti quando scarica il codice di un'app.
+- Le altre librerie sono alla versione compatibile più recente, senza problemi noti segnalati da `npm audit`.
+- **Il connettore ora richiede Node.js 22 o più recente** (prima 20, che non riceve più aggiornamenti di sicurezza). Con una versione più vecchia si ferma e lo dice. Se la tua app AI avvia il connettore con `npx`, controlla con `node --version`.
+- L'installer non si ferma più senza messaggio in un Linux di Windows (WSL) dove non c'è nessuna vecchia regola di rete da togliere.
+
 ## [1.1.1]
 
 **English**

@@ -10,10 +10,12 @@ import { build } from 'esbuild';
 const here = dirname(fileURLToPath(import.meta.url));
 const { version } = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
 const result = await build({
-  entryPoints: [join(here, 'src/server.ts')], bundle: true, platform: 'node', format: 'esm', target: 'node20',
+  entryPoints: [join(here, 'src/server.ts')], bundle: true, platform: 'node', format: 'esm', target: 'node22',
   outfile: join(here, 'dist/server.mjs'), logLevel: 'info', metafile: true,
   define: { __APPRUA_VERSION__: JSON.stringify(version) },
-  banner: { js: "import{createRequire}from'module';const require=createRequire(import.meta.url);" },
+  // an older Node.js stops here with a clear sentence (the libraries inside need 22)
+  banner: { js: "import{createRequire}from'module';const require=createRequire(import.meta.url);" +
+    "if(parseInt(process.versions.node)<22){console.error('The Apprua connector needs Node.js 22 or newer (this is '+process.versions.node+'). Update it from https://nodejs.org and restart the AI app.');process.exit(1)}" },
 });
 
 /** The folder of every package with code inside the bundle (the innermost node_modules entry of each input). A package

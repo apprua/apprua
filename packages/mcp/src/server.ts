@@ -7,10 +7,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import * as tar from 'tar';
 import { z } from 'zod';
 import { api, ApiError, download, uploadArchive } from './client.js';
-import { APP_NAME_RE, packFolder, readState, STATE_FILE } from './pack.js';
+import { APP_NAME_RE, packFolder, readState, STATE_FILE, unpackFolder } from './pack.js';
 
 const BRAND = process.env.APPRUA_BRAND ?? 'Apprua';
 declare const __APPRUA_VERSION__: string;   // written by build.mjs from package.json
@@ -178,7 +177,7 @@ server.registerTool('clone_app', {
   writeFileSync(tmp, data);
   try {
     mkdirSync(dest, { recursive: true });
-    await tar.x({ file: tmp, cwd: dest, strict: true });
+    await unpackFolder(tmp, dest);
   } finally { rmSync(dirname(tmp), { recursive: true, force: true }); }
   const s = await api('GET', `/v1/apps/${name}`);
   saveState(dest, { app: name, url: s.url, commit: headers.get('x-apprua-commit') ?? s.last_commit ?? '' });

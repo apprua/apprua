@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, parse } from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import * as tar from 'tar';
 
 test('server lists 14 tools with annotations over stdio', async () => {
@@ -29,6 +29,38 @@ test('server lists 14 tools with annotations over stdio', async () => {
   assert.equal(by.archive_app.annotations.destructiveHint, true);
   assert.equal(by.list_my_apps.annotations.readOnlyHint, true);
   assert.match(by.publish_app.description, /confirm/i);
+});
+
+/** One entry of a tar archive, written by hand (tar itself would not make the hostile ones). */
+function entry(name, { type = '0', link = '', body = '' } = {}) {
+  const h = Buffer.alloc(512);
+  h.write(name, 0); h.write('0000644\0', 100); h.write('0000000\0', 108); h.write('0000000\0', 116);
+  h.write(body.length.toString(8).padStart(11, '0') + '\0', 124); h.write('00000000000\0', 136);
+  h.write('        ', 148); h.write(type, 156); h.write(link, 157); h.write('ustar\0' + '00', 257);
+  h.write(h.reduce((a, b) => a + b, 0).toString(8).padStart(6, '0') + '\0 ', 148);
+  return Buffer.concat([h, Buffer.from(body), Buffer.alloc((512 - (body.length % 512)) % 512)]);
+}
+
+test('downloading the code of an app: links in the archive are left out, nothing lands outside the folder', async () => {
+  const { unpackFolder } = await import('./pack-under-test.mjs');
+  const d = mkdtempSync(join(tmpdir(), 'un-'));
+  mkdirSync(join(d, 'dest')); mkdirSync(join(d, 'outside'));
+  const arc = join(d, 'a.tar');
+  writeFileSync(arc, Buffer.concat([entry('a.txt', { body: 'hello' }), entry('evil', { type: '2', link: '../outside' }),
+    entry('evil/x.txt', { body: 'bad' }), Buffer.alloc(1024)]));
+  await unpackFolder(arc, join(d, 'dest'));
+  assert.equal(readFileSync(join(d, 'dest/a.txt'), 'utf8'), 'hello');
+  assert.equal(existsSync(join(d, 'outside/x.txt')), false);
+  writeFileSync(arc, Buffer.concat([entry('../outside/y.txt', { body: 'bad' }), Buffer.alloc(1024)]));
+  await assert.rejects(unpackFolder(arc, join(d, 'dest')));
+  assert.equal(existsSync(join(d, 'outside/y.txt')), false);
+});
+
+test('an old Node.js: the connector stops with a sentence that says what to do', () => {
+  const old = 'data:text/javascript,' + encodeURIComponent("Object.defineProperty(process,'versions',{value:{...process.versions,node:'20.19.0'}})");
+  const r = spawnSync(process.execPath, ['--import', old, 'dist/server.mjs'], { encoding: 'utf8', env: { ...process.env, APPRUA_URL: 'https://x', APPRUA_TOKEN: 't' }, input: '', timeout: 20000 });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /needs Node\.js 22 or newer \(this is 20\.19\.0\)/);
 });
 
 test('packing respects .gitignore and always-excluded paths', async () => {

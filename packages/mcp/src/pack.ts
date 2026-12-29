@@ -94,6 +94,15 @@ export async function listPublishable(root: string): Promise<{ files: string[]; 
 const KEY_FILE_RE = [/(^|\/)id_(rsa|dsa|ecdsa|ed25519)$/, /\.(pem|key|p12|pfx|keystore|jks|ppk)$/i, /(^|\/)credentials(\.json)?$/i];
 export const keyFiles = (files: string[]) => files.filter((f) => KEY_FILE_RE.some((r) => r.test(f)));
 
+/** Extracts the code of an app downloaded from Apprua (clone_app): files and folders only. The server never sends links;
+ *  one in the archive is left out, so nothing can be written outside the folder. */
+export async function unpackFolder(archive: string, dest: string): Promise<void> {
+  await tar.x({
+    file: archive, cwd: dest, strict: true,
+    filter: (_path, entry) => ['File', 'Directory', 'OldFile', 'ContiguousFile'].includes((entry as tar.ReadEntry).type),
+  });
+}
+
 /** The archive goes in a new private folder of its own (remove the whole folder when done: see cleanup). */
 export async function packFolder(root: string): Promise<PackResult> {
   if (!existsSync(root) || !statSync(root).isDirectory()) throw new Error(`Folder not found: ${root}`);

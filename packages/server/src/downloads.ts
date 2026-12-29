@@ -53,7 +53,7 @@ export function downloads(): Downloads | null {
   // The name changes with the code, so "npx" never runs an old copy it kept in its cache
   const hash = `c${createHash('sha256').update(server).digest('hex').slice(0, 8)}`;   // "c": a valid semver part even if all digits
   const pkg = { name: 'apprua-mcp', version: `${VERSION}-${hash}`, description: `${config.brand} connector for AI apps (MCP)`,
-    license: 'AGPL-3.0-only', type: 'module', bin: { 'apprua-mcp': 'server.mjs' }, engines: { node: '>=20' } };
+    license: 'AGPL-3.0-only', type: 'module', bin: { 'apprua-mcp': 'server.mjs' }, engines: { node: '>=22' } };
   const tgz = Buffer.from(gzipSync(tarFiles({
     'package/package.json': strToU8(JSON.stringify(pkg, null, 2)),
     'package/server.mjs': new Uint8Array(server),

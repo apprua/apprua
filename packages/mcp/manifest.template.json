@@ -56,7 +56,7 @@
   ],
   "compatibility": {
     "platforms": ["win32", "darwin", "linux"],
-    "runtimes": { "node": ">=20.0.0" }
+    "runtimes": { "node": ">=22.0.0" }
   },
   "keywords": ["deploy", "self-hosted", "apps", "mcp", "apprua"]
 }

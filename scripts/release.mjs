@@ -66,7 +66,7 @@ async function files(v, img) {
   const tree = {};
   for (const f of chosen) tree[`apprua/${f}`] = new Uint8Array(readFileSync(join(stage, f)));
   writeFileSync(join(OUT, 'apprua.zip'), zipSync(tree, { level: 9 }));
-  tar.c({ gzip: true, file: join(OUT, 'apprua.tar.gz'), cwd: join(OUT, 'stage'), portable: true, sync: true }, ['apprua']);
+  await tar.c({ gzip: true, file: join(OUT, 'apprua.tar.gz'), cwd: join(OUT, 'stage'), portable: true }, ['apprua']);
 
   // the Claude Desktop extension, for any Apprua: it asks for the address (the portal gives one with the address in)
   const manifest = readFileSync(join(ROOT, 'packages/mcp/manifest.template.json'), 'utf8')
