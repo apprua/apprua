@@ -1,0 +1,38 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.apprua/apprua",
+  "title": "Apprua",
+  "description": "Publish the apps you build with AI on your own PC or server, from any AI app that supports MCP.",
+  "repository": {
+    "url": "https://github.com/apprua/apprua",
+    "source": "github",
+    "id": "1451452391"
+  },
+  "version": "0.0.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@apprua/mcp",
+      "version": "0.0.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "APPRUA_URL",
+          "description": "Address of your Apprua portal",
+          "isRequired": true,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "APPRUA_TOKEN",
+          "description": "Personal key created in your Apprua portal (starts with apr_)",
+          "isRequired": true,
+          "format": "string",
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+# The entry of Apprua in the official MCP registry (registry.modelcontextprotocol.io), brought to the version just released.
+# It runs by itself after every release, or by hand (Actions, "MCP registry", Run workflow). GitHub proves to the
+# registry who it is: no key to keep. A pre-release (0.2.0-rc.1) is not sent. If it fails, the release is not touched.
+name: MCP registry
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write   # the sign-in of GitHub Actions to the registry
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      # the program of the registry, on a fixed version and checked by its fingerprint
+      PUBLISHER: https://github.com/modelcontextprotocol/registry/releases/download/v1.8.53/mcp-publisher_linux_amd64.tar.gz
+      PUBLISHER_SHA256: b9517fc6841361743e14153002a62c0ffc1ec69e51579427cfcd7715bfa7edfa
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Publish the entry
+        run: |
+          VERSION="$(jq -r .version package.json)"
+          case "$VERSION" in *-*) echo "$VERSION is a pre-release: not sent."; exit 0 ;; esac
+          jq --arg v "$VERSION" '.version = $v | .packages[].version = $v' packages/mcp/server.json > "$RUNNER_TEMP/server.json"
+          cd "$RUNNER_TEMP"
+          curl -fsSL "$PUBLISHER" -o publisher.tar.gz
+          echo "$PUBLISHER_SHA256  publisher.tar.gz" | sha256sum -c -
+          tar -xzf publisher.tar.gz mcp-publisher
+          ./mcp-publisher wait-for-npm --timeout 15m server.json   # npm shows a new version after some minutes
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish --skip-existing server.json

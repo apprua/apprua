@@ -16,6 +16,8 @@ A release is made by pushing a tag; GitHub does the rest (`.github/workflows/rel
 
 GitHub then checks the version, builds and tests, publishes the image `ghcr.io/apprua/apprua:0.2.0` (also `:0.2` and `:latest`, for Intel/AMD and ARM), attaches `apprua.zip` (Windows), `apprua.tar.gz` (Linux), `apprua.mcpb` (Claude Desktop) and `SHA256SUMS.txt`, and publishes the connector `@apprua/mcp` on npm when the repository variable `NPM_PUBLISH` is `true` (see below).
 
+When the release is done, `.github/workflows/mcp-registry.yml` brings the entry of Apprua in the official MCP registry to the same version (from `packages/mcp/server.json`, where the version stays `0.0.0`). It can also be run by hand from *Actions*.
+
 A version with a suffix (`0.2.0-rc.1`) is a pre-release: no `:latest` image, npm tag `next`.
 
 **Try it on your PC first** (nothing is published):
